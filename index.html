@@ -34,18 +34,49 @@
   }
   .gear:active{opacity:.6;}
   header .u{text-decoration:underline;text-decoration-color:var(--green);text-decoration-thickness:3px;}
-
   /* ---- メインタブ（機能切替）---- */
   .maintabs{display:flex;border-bottom:3px solid var(--teal);}
   .maintab{
-    flex:1;text-align:center;padding:14px 8px;font-weight:800;font-size:17px;
+    flex:1;text-align:center;padding:14px 6px;font-weight:800;font-size:15px;
     background:#eef0ee;color:#666;cursor:pointer;border:none;
   }
   .maintab.active{background:var(--teal);color:#fff;}
-
+  /* ---- ヒット照合 ---- */
+  .hit-target{
+    border:3px solid var(--line);background:#f6f6f6;border-radius:14px;
+    padding:16px;text-align:center;margin-bottom:14px;position:relative;
+  }
+  .hit-target.set{border-color:var(--green);background:#eef7ea;}
+  .hit-target-label{font-size:14px;font-weight:800;color:#888;margin-bottom:6px;}
+  .hit-target.set .hit-target-label{color:var(--green-d);}
+  .hit-target-code{
+    font-family:"SFMono-Regular",Consolas,Menlo,monospace;font-size:24px;font-weight:800;
+    color:#bbb;word-break:break-all;line-height:1.2;
+  }
+  .hit-target.set .hit-target-code{color:var(--ink);}
+  .hit-clear{
+    margin-top:12px;padding:9px 20px;font-size:15px;font-weight:800;
+    background:#fff;color:var(--warn);border:2px solid var(--warn);border-radius:10px;cursor:pointer;
+  }
+  .hit-clear:active{background:var(--warn);color:#fff;}
+  .hit-stat{font-size:15px;font-weight:700;text-align:center;margin-bottom:8px;}
+  .hit-stat .cnt{color:var(--teal);}
+  .hit-flash{
+    display:none;position:fixed;inset:0;z-index:200;background:var(--green);
+    align-items:center;justify-content:center;text-align:center;cursor:pointer;
+    animation:hitBlink .35s steps(1) infinite;
+  }
+  .hit-flash.show{display:flex;}
+  @keyframes hitBlink{0%{background:var(--green);}50%{background:#146b0f;}}
+  .hit-flash-inner{color:#fff;padding:20px;}
+  .hit-flash-title{font-size:72px;font-weight:900;letter-spacing:2px;line-height:1;}
+  .hit-flash-code{
+    font-family:"SFMono-Regular",Consolas,Menlo,monospace;font-size:26px;font-weight:800;
+    margin-top:18px;word-break:break-all;
+  }
+  .hit-flash-tap{margin-top:24px;font-size:15px;font-weight:700;opacity:.85;}
   .page{display:none;padding:16px 14px;}
   .page.active{display:block;}
-
   /* ---- 上段：パレット計算 ---- */
   .calc-list{list-style:none;margin:0;padding:0;}
   .calc-row{
@@ -71,7 +102,6 @@
     font-size:20px;font-weight:800;
   }
   .grand .total{font-size:28px;color:var(--teal);}
-
   /* ---- ASIN：パレットサブタブ ---- */
   .subtabs-wrap{margin-bottom:12px;}
   .subtabs{display:flex;flex-wrap:wrap;gap:6px;}
@@ -91,19 +121,16 @@
     font-weight:800;border-radius:8px;cursor:pointer;font-size:16px;
   }
   .tab-add:disabled{opacity:.35;cursor:default;}
-
   .pallet-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;}
   .pallet-name{font-weight:800;font-size:17px;color:var(--teal);}
   .summary{font-size:15px;font-weight:700;}
   .summary .cnt{color:var(--green-d);}
-
   .scan-row{display:flex;gap:8px;align-items:center;margin-bottom:10px;}
   .scan-input{
     flex:1;padding:14px;font-size:18px;border:2px solid var(--green);border-radius:10px;outline:none;
     font-family:"SFMono-Regular",Consolas,Menlo,monospace;
   }
   .scan-input:focus{border-color:var(--green-d);box-shadow:0 0 0 3px rgba(74,155,62,.2);}
-
   .codelist{list-style:none;margin:0;padding:0;}
   .codeitem{
     display:flex;align-items:center;gap:10px;padding:12px;border:2px solid var(--line);
@@ -115,13 +142,11 @@
   .qty .n{color:var(--teal);min-width:1.5em;display:inline-block;text-align:right;}
   .del{border:none;background:#ddd;color:#555;border-radius:8px;width:34px;height:34px;font-size:18px;font-weight:800;cursor:pointer;line-height:1;flex:0 0 auto;}
   .empty{color:#999;text-align:center;padding:18px;font-size:15px;}
-
   .warn-banner{
     background:var(--warn);color:#fff;font-weight:800;padding:12px;border-radius:10px;
     margin-bottom:12px;font-size:16px;display:none;
   }
   .warn-banner.show{display:block;}
-
   .footer{padding:0 14px 16px;}
   .reset{
     width:100%;padding:16px;font-size:20px;font-weight:800;background:#fff;color:var(--warn);
@@ -129,7 +154,6 @@
   }
   .reset:active{background:var(--warn);color:#fff;}
   .hint{font-size:12px;color:#888;text-align:center;margin-top:8px;}
-
   /* ---- 設定モーダル ---- */
   .modal-overlay{
     display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);
@@ -161,13 +185,12 @@
 <body>
 <div class="app">
   <header><span class="htitle">入庫チェック</span><button class="gear" id="gearBtn" aria-label="設定">⚙</button></header>
-
   <!-- メインタブ -->
   <div class="maintabs">
     <button class="maintab active" id="mt-calc">パレット計算</button>
     <button class="maintab" id="mt-asin">ASIN チェック</button>
+    <button class="maintab" id="mt-hit">ヒット照合</button>
   </div>
-
   <!-- ページ1：パレット計算 -->
   <div class="page active" id="page-calc">
     <ul class="calc-list" id="calcList"></ul>
@@ -176,32 +199,46 @@
       <span><span class="total" id="grandTotal">0</span> unit</span>
     </div>
   </div>
-
   <!-- ページ2：ASINチェック -->
   <div class="page" id="page-asin">
     <div class="subtabs-wrap"><div class="subtabs" id="subtabs"></div></div>
-
     <div class="warn-banner" id="warnBanner">⚠ 混入の可能性：複数種類のコードが読み込まれています</div>
-
     <div class="pallet-head">
       <span class="pallet-name" id="palletName">パレット 1</span>
       <span class="summary">種類 <span class="cnt" id="kindCount">0</span> / 合計 <span class="cnt" id="sumCount">0</span> 個</span>
     </div>
-
     <div class="scan-row">
       <input class="scan-input" id="scanInput" placeholder="ASIN / JAN をスキャン" autocomplete="off" autocapitalize="off">
     </div>
-
     <ul class="codelist" id="codeList"></ul>
     <div class="empty" id="emptyMsg">まだ読み込みがありません</div>
     <div class="hint">スキャン後 Enter で確定（スキャナは自動）。同じコードは個数加算、違うコードは警告表示。</div>
   </div>
-
+  <!-- ページ3：ヒット照合 -->
+  <div class="page" id="page-hit">
+    <div class="hit-target" id="hitTarget">
+      <div class="hit-target-label">ターゲット ASIN</div>
+      <div class="hit-target-code" id="hitTargetCode">未設定</div>
+      <button class="hit-clear" id="hitClearBtn">解除</button>
+    </div>
+    <div class="scan-row">
+      <input class="scan-input" id="hitInput" placeholder="ASIN をスキャン" autocomplete="off" autocapitalize="off">
+    </div>
+    <div class="hit-stat">照合回数 <span class="cnt" id="hitScanCount">0</span> ／ ヒット <span class="cnt" id="hitCount">0</span></div>
+    <div class="hint">最初のスキャンがターゲットになります。以降ターゲットと一致したら<b>大きな音</b>でお知らせ。不一致は記録せず無視します。ターゲットを変えるときは「解除」。</div>
+  </div>
   <div class="footer">
     <button class="reset" id="resetBtn">リセット</button>
   </div>
 </div>
-
+<!-- ヒット全画面フラッシュ -->
+<div class="hit-flash" id="hitFlash">
+  <div class="hit-flash-inner">
+    <div class="hit-flash-title">ヒット！</div>
+    <div class="hit-flash-code" id="hitFlashCode"></div>
+    <div class="hit-flash-tap">タップで閉じる</div>
+  </div>
+</div>
 <!-- 設定モーダル -->
 <div class="modal-overlay" id="setOverlay">
   <div class="modal">
@@ -220,40 +257,36 @@
     </div>
   </div>
 </div>
-
 <script>
 const MAX_PALLETS = 16;
 let pallets = [];
 let active = 0;
 let currentPage = 'calc';
-
 function newPallet(i){ return { codes:{}, order:[] }; }
-
 function init(){
   pallets = [ newPallet(0) ];
   active = 0;
   renderSubtabs();
   renderPallet();
 }
-
 /* ---- メインタブ切替 ---- */
 function showPage(name){
   currentPage = name;
-  document.getElementById('mt-calc').classList.toggle('active', name==='calc');
-  document.getElementById('mt-asin').classList.toggle('active', name==='asin');
-  document.getElementById('page-calc').classList.toggle('active', name==='calc');
-  document.getElementById('page-asin').classList.toggle('active', name==='asin');
+  ['calc','asin','hit'].forEach(n=>{
+    document.getElementById('mt-'+n).classList.toggle('active', n===name);
+    document.getElementById('page-'+n).classList.toggle('active', n===name);
+  });
   if(name==='asin') focusScan();
+  if(name==='hit') focusHit();
 }
 document.getElementById('mt-calc').onclick = ()=>showPage('calc');
 document.getElementById('mt-asin').onclick = ()=>showPage('asin');
-
+document.getElementById('mt-hit').onclick = ()=>showPage('hit');
 /* ---- 設定モーダル ---- */
 const setOverlay = document.getElementById('setOverlay');
 document.getElementById('gearBtn').onclick = ()=>{ setOverlay.classList.add('show'); renderQR(); };
 document.getElementById('setClose').onclick = ()=>{ setOverlay.classList.remove('show'); };
 setOverlay.addEventListener('click', e=>{ if(e.target===setOverlay) setOverlay.classList.remove('show'); });
-
 /* ---- 設定：最新に更新 ---- */
 const APP_URL = 'https://takahirohayashi358244.github.io/Checkin-supporter-/';
 document.getElementById('updateBtn').onclick = async ()=>{
@@ -271,7 +304,6 @@ document.getElementById('updateBtn').onclick = async ()=>{
   u.searchParams.set('_', Date.now());
   window.location.replace(u.toString());
 };
-
 /* ---- 設定：QRコード生成（外部ライブラリ不要）---- */
 let qrDone=false;
 function renderQR(){
@@ -282,17 +314,14 @@ function renderQR(){
     qrDone=true;
   }catch(e){ /* 失敗時はURLリンクのみ */ }
 }
-
 /* ---- 上段：パレット計算（複数行）---- */
 const CALC_MIN_ROWS = 16;
 let calcRows = []; // [{stack:'', pallets:''}]
-
 function initCalc(){
   calcRows = [];
   for(let i=0;i<CALC_MIN_ROWS;i++) calcRows.push({stack:'',pallets:''});
   renderCalc();
 }
-
 function renderCalc(){
   const list = document.getElementById('calcList');
   list.innerHTML='';
@@ -315,7 +344,6 @@ function renderCalc(){
   });
   updateGrand();
 }
-
 function onCalcInput(i){
   // 最終行に入力が入ったら1行追加
   const last = calcRows.length-1;
@@ -335,15 +363,12 @@ function onCalcInput(i){
   if(rowEls[i]) rowEls[i].querySelector('.sub b').textContent = sub.toLocaleString();
   updateGrand();
 }
-
 function updateGrand(){
   const total = calcRows.reduce((a,r)=> a + (parseInt(r.stack)||0)*(parseInt(r.pallets)||0), 0);
   document.getElementById('grandTotal').textContent = total.toLocaleString();
 }
-
 /* ---- パレットサブタブ ---- */
 function palletHasWarn(p){ return p.order.length > 1; }
-
 function renderSubtabs(){
   const wrap = document.getElementById('subtabs');
   wrap.innerHTML='';
@@ -365,16 +390,13 @@ function renderSubtabs(){
     wrap.appendChild(add);
   }
 }
-
 /* ---- パレット描画 ---- */
 function renderPallet(){
   const p = pallets[active];
   document.getElementById('palletName').textContent = 'パレット '+(active+1);
-
   const list = document.getElementById('codeList');
   list.innerHTML='';
   document.getElementById('emptyMsg').style.display = p.order.length? 'none':'block';
-
   p.order.forEach(code=>{
     const li = document.createElement('li');
     const isWarn = p.order.length>1 && code !== p.order[0];
@@ -386,14 +408,12 @@ function renderPallet(){
     li.querySelector('.del').onclick = ()=>{ removeCode(code); };
     list.appendChild(li);
   });
-
   const kinds = p.order.length;
   const sum = p.order.reduce((a,c)=>a+p.codes[c],0);
   document.getElementById('kindCount').textContent = kinds;
   document.getElementById('sumCount').textContent = sum;
   document.getElementById('warnBanner').classList.toggle('show', palletHasWarn(p));
 }
-
 function addCode(raw){
   const code = raw.trim();
   if(!code) return;
@@ -408,27 +428,116 @@ function removeCode(code){
   p.order = p.order.filter(c=>c!==code);
   renderSubtabs(); renderPallet();
 }
-
 /* ---- スキャン入力 ---- */
 const scan = document.getElementById('scanInput');
 scan.addEventListener('keydown', e=>{
   if(e.key==='Enter'){ e.preventDefault(); addCode(scan.value); scan.value=''; }
 });
 function focusScan(){ if(currentPage==='asin') setTimeout(()=>scan.focus(), 30); }
-
+/* ---- ヒット照合 ---- */
+let hitTarget = null;
+let hitScanCount = 0;
+let hitCount = 0;
+let audioCtx = null;
+let hitFlashTimer = null;
+const hitInput = document.getElementById('hitInput');
+function ensureAudio(){
+  try{
+    if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==='suspended') audioCtx.resume();
+  }catch(e){}
+}
+function playHitSound(){
+  ensureAudio();
+  if(!audioCtx) return;
+  const master = audioCtx.createGain();
+  master.gain.value = 1.0;
+  master.connect(audioCtx.destination);
+  // 大きく目立つサイレン風の連続ビープ
+  const pattern = [988, 1319, 988, 1319, 988, 1319, 988];
+  let t = audioCtx.currentTime;
+  pattern.forEach(f=>{
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = 'square';
+    osc.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.95, t+0.01);
+    g.gain.setValueAtTime(0.95, t+0.16);
+    g.gain.exponentialRampToValueAtTime(0.0001, t+0.2);
+    osc.connect(g); g.connect(master);
+    osc.start(t); osc.stop(t+0.22);
+    t += 0.2;
+  });
+}
+function showHitFlash(code){
+  const f = document.getElementById('hitFlash');
+  document.getElementById('hitFlashCode').textContent = code;
+  f.classList.add('show');
+  clearTimeout(hitFlashTimer);
+  hitFlashTimer = setTimeout(()=>f.classList.remove('show'), 2000);
+}
+document.getElementById('hitFlash').onclick = ()=>{
+  document.getElementById('hitFlash').classList.remove('show');
+  focusHit();
+};
+function renderHitTarget(){
+  const box = document.getElementById('hitTarget');
+  const codeEl = document.getElementById('hitTargetCode');
+  if(hitTarget===null){
+    box.classList.remove('set');
+    codeEl.textContent = '未設定';
+    document.getElementById('hitClearBtn').style.visibility = 'hidden';
+  }else{
+    box.classList.add('set');
+    codeEl.textContent = hitTarget;
+    document.getElementById('hitClearBtn').style.visibility = 'visible';
+  }
+  document.getElementById('hitScanCount').textContent = hitScanCount;
+  document.getElementById('hitCount').textContent = hitCount;
+}
+function handleHitScan(raw){
+  const code = raw.trim();
+  if(!code) return;
+  ensureAudio(); // ユーザー操作中に音声を有効化
+  if(hitTarget===null){
+    hitTarget = code;      // 最初のスキャン＝ターゲット
+    hitScanCount = 0;
+    hitCount = 0;
+    renderHitTarget();
+    return;
+  }
+  hitScanCount++;
+  if(code===hitTarget){
+    hitCount++;
+    playHitSound();
+    if(navigator.vibrate) navigator.vibrate([250,90,250,90,400]);
+    showHitFlash(code);
+  }
+  // 不一致は静かに無視（記録しない）
+  renderHitTarget();
+}
+hitInput.addEventListener('keydown', e=>{
+  if(e.key==='Enter'){ e.preventDefault(); handleHitScan(hitInput.value); hitInput.value=''; }
+});
+document.getElementById('hitClearBtn').onclick = ()=>{
+  hitTarget = null; hitScanCount = 0; hitCount = 0;
+  renderHitTarget(); focusHit();
+};
+function focusHit(){ if(currentPage==='hit') setTimeout(()=>hitInput.focus(), 30); }
 /* ---- リセット（共通）---- */
 document.getElementById('resetBtn').onclick = ()=>{
   if(confirm('すべての入力をリセットしますか？')){
     initCalc();
     init();
-    focusScan();
+    hitTarget = null; hitScanCount = 0; hitCount = 0;
+    renderHitTarget();
+    if(currentPage==='hit') focusHit(); else focusScan();
   }
 };
-
 function escapeHtml(s){
   return s.replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 }
-
 /* ---- QRCodeLite: 自己完結型QR生成器（byteモード, ECレベルM）---- */
 const QRCodeLite=(function(){
   // Galois field tables
@@ -437,7 +546,6 @@ const QRCodeLite=(function(){
   function gmul(a,b){if(a===0||b===0)return 0;return EXP[LOG[a]+LOG[b]];}
   function genPoly(n){let p=[1];for(let i=0;i<n;i++){const np=new Array(p.length+1).fill(0);for(let j=0;j<p.length;j++){np[j]^=gmul(p[j],1);np[j+1]^=gmul(p[j],EXP[i]);}p=np;}return p;}
   function ecc(data,n){const res=data.concat(new Array(n).fill(0));const gp=genPoly(n);for(let i=0;i<data.length;i++){const c=res[i];if(c!==0)for(let j=0;j<gp.length;j++)res[i+j]^=gmul(gp[j],c);}return res.slice(data.length);}
-
   // Version capacity (byte mode, EC level M) for versions 1..10
   // [version, totalCodewords, ecPerBlock, numBlocks...] simplified: use single-block specs where possible.
   // We'll support versions up to 10 with EC-M block structure.
@@ -454,13 +562,11 @@ const QRCodeLite=(function(){
     10:{ec:26,grp:[[4,43],[1,44]]}
   };
   function dataCapacity(v){let n=0;VINFO[v].grp.forEach(g=>n+=g[0]*g[1]);return n;}
-
   function alignPositions(v){
     if(v===1)return[];
     const tbl={2:[6,18],3:[6,22],4:[6,26],5:[6,30],6:[6,34],7:[6,22,38],8:[6,24,42],9:[6,26,46],10:[6,28,50]};
     return tbl[v]||[];
   }
-
   function build(text){
     // UTF-8 bytes
     const bytes=[];for(const ch of unescape(encodeURIComponent(text)))bytes.push(ch.charCodeAt(0));
@@ -490,7 +596,6 @@ const QRCodeLite=(function(){
     for(let i=0;i<info.ec;i++)blocks.forEach(b=>final.push(b.e[i]));
     return {version:v,data:final};
   }
-
   function place(version,data){
     const size=version*4+17;
     const m=[];for(let i=0;i<size;i++)m.push(new Array(size).fill(null));
@@ -532,7 +637,6 @@ const QRCodeLite=(function(){
     }
     return m;
   }
-
   // The above column scan is simplified; use a robust standard placement instead.
   function placeRobust(version,data){
     const size=version*4+17;
@@ -584,7 +688,6 @@ const QRCodeLite=(function(){
     for(let i=0;i<=7;i++)m[8][size-1-i]=fmt[i];
     for(let i=8;i<15;i++)m[size-15+i][8]=fmt[i];
   }
-
   function render(canvas,text){
     const qr=build(text);
     const m=placeRobust(qr.version,qr.data);
@@ -599,10 +702,9 @@ const QRCodeLite=(function(){
   }
   return {render};
 })();
-
 init();
 initCalc();
-
+renderHitTarget();
 </script>
 </body>
 </html>
