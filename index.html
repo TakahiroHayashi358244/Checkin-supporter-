@@ -142,6 +142,20 @@
   .qty .n{color:var(--teal);min-width:1.5em;display:inline-block;text-align:right;}
   .del{border:none;background:#ddd;color:#555;border-radius:8px;width:34px;height:34px;font-size:18px;font-weight:800;cursor:pointer;line-height:1;flex:0 0 auto;}
   .empty{color:#999;text-align:center;padding:18px;font-size:15px;}
+  .code-main{flex:1;min-width:0;}
+  .code-main .code-text{display:block;}
+  .fba-tag{
+    display:inline-block;margin-left:6px;padding:1px 7px;border-radius:6px;
+    background:var(--teal);color:#fff;font-size:12px;font-weight:800;vertical-align:middle;
+    font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,system-ui,sans-serif;
+  }
+  .box-list{display:block;margin-top:4px;font-size:12px;color:#666;font-weight:600;word-break:break-all;}
+  .toast{
+    display:none;position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:300;
+    background:var(--warn);color:#fff;font-weight:800;font-size:17px;padding:14px 20px;
+    border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.25);max-width:92vw;text-align:center;
+  }
+  .toast.show{display:block;}
   .warn-banner{
     background:var(--warn);color:#fff;font-weight:800;padding:12px;border-radius:10px;
     margin-bottom:12px;font-size:16px;display:none;
@@ -205,14 +219,14 @@
     <div class="warn-banner" id="warnBanner">⚠ 混入の可能性：複数種類のコードが読み込まれています</div>
     <div class="pallet-head">
       <span class="pallet-name" id="palletName">パレット 1</span>
-      <span class="summary">種類 <span class="cnt" id="kindCount">0</span> / 合計 <span class="cnt" id="sumCount">0</span> 個</span>
+      <span class="summary">種類 <span class="cnt" id="kindCount">0</span> / 合計 <span class="cnt" id="sumCount">0 個</span></span>
     </div>
     <div class="scan-row">
-      <input class="scan-input" id="scanInput" placeholder="ASIN / JAN をスキャン" autocomplete="off" autocapitalize="off">
+      <input class="scan-input" id="scanInput" placeholder="ASIN / JAN / FBA箱ラベル をスキャン" autocomplete="off" autocapitalize="off">
     </div>
     <ul class="codelist" id="codeList"></ul>
     <div class="empty" id="emptyMsg">まだ読み込みがありません</div>
-    <div class="hint">スキャン後 Enter で確定（スキャナは自動）。同じコードは個数加算、違うコードは警告表示。</div>
+    <div class="hint">スキャン後 Enter で確定（スキャナは自動）。同じコードは個数加算、違うコードは警告表示。<br>FBA箱ラベル（例 FBA15GL4XW51U000001）は末尾の箱番号を除いた納品番号でまとめ、箱数で数えます。同じ箱の二重スキャンは数えずに警告します。</div>
   </div>
   <!-- ページ3：ヒット照合 -->
   <div class="page" id="page-hit">
@@ -222,10 +236,10 @@
       <button class="hit-clear" id="hitClearBtn">解除</button>
     </div>
     <div class="scan-row">
-      <input class="scan-input" id="hitInput" placeholder="ASIN をスキャン" autocomplete="off" autocapitalize="off">
+      <input class="scan-input" id="hitInput" placeholder="ASIN / FBA箱ラベル をスキャン" autocomplete="off" autocapitalize="off">
     </div>
     <div class="hit-stat">照合回数 <span class="cnt" id="hitScanCount">0</span> ／ ヒット <span class="cnt" id="hitCount">0</span></div>
-    <div class="hint">最初のスキャンがターゲットになります。以降ターゲットと一致したら<b>大きな音</b>でお知らせ。不一致は記録せず無視します。ターゲットを変えるときは「解除」。</div>
+    <div class="hint">最初のスキャンがターゲットになります。以降ターゲットと一致したら<b>大きな音</b>でお知らせ。不一致は記録せず無視します。ターゲットを変えるときは「解除」。FBA箱ラベルは納品番号（箱番号を除いた部分）で照合します。</div>
   </div>
   <div class="footer">
     <button class="reset" id="resetBtn">リセット</button>
@@ -239,6 +253,8 @@
     <div class="hit-flash-tap">タップで閉じる</div>
   </div>
 </div>
+<!-- 警告トースト -->
+<div class="toast" id="toast"></div>
 <!-- 設定モーダル -->
 <div class="modal-overlay" id="setOverlay">
   <div class="modal">
@@ -262,7 +278,47 @@ const MAX_PALLETS = 16;
 let pallets = [];
 let active = 0;
 let currentPage = 'calc';
-function newPallet(i){ return { codes:{}, order:[] }; }
+function newPallet(i){ return { codes:{}, order:[], meta:{} }; }
+/* ---- コード解析（FBA箱ラベル対応）---- */
+// FBA箱ラベル：FBA + 納品番号 + U + 箱番号6桁（例 FBA15GL4XW51U000001）
+const FBA_BOX_RE = /^(FBA[0-9A-Z]{6,})U(\d{6})$/;
+function toHalfWidth(s){
+  return s.replace(/[！-～]/g, ch=>String.fromCharCode(ch.charCodeAt(0)-0xFEE0)).replace(/　/g,' ');
+}
+function parseCode(raw){
+  const s = toHalfWidth(String(raw||'')).replace(/\s+/g,'').toUpperCase();
+  if(!s) return null;
+  const m = s.match(FBA_BOX_RE);
+  if(m) return { key:m[1], type:'fba', box:m[2], raw:s };
+  return { key:s, type:'plain', box:null, raw:s };
+}
+/* ---- 警告トースト＋エラー音 ---- */
+let toastTimer = null;
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove('show'), 2500);
+}
+function playErrorSound(){
+  ensureAudio();
+  if(!audioCtx) return;
+  let t = audioCtx.currentTime;
+  [330, 220].forEach(f=>{
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.6, t+0.01);
+    g.gain.setValueAtTime(0.6, t+0.2);
+    g.gain.exponentialRampToValueAtTime(0.0001, t+0.25);
+    osc.connect(g); g.connect(audioCtx.destination);
+    osc.start(t); osc.stop(t+0.27);
+    t += 0.25;
+  });
+}
 function init(){
   pallets = [ newPallet(0) ];
   active = 0;
@@ -397,34 +453,64 @@ function renderPallet(){
   const list = document.getElementById('codeList');
   list.innerHTML='';
   document.getElementById('emptyMsg').style.display = p.order.length? 'none':'block';
+  let sumPcs = 0, sumBox = 0;
   p.order.forEach(code=>{
     const li = document.createElement('li');
     const isWarn = p.order.length>1 && code !== p.order[0];
+    const meta = p.meta[code] || {type:'plain'};
+    const isFba = meta.type==='fba';
+    if(isFba) sumBox += p.codes[code]; else sumPcs += p.codes[code];
     li.className='codeitem'+(isWarn?' warn':'');
     li.innerHTML =
-      '<span class="code-text">'+ (isWarn?'⚠ ':'') + escapeHtml(code) +'</span>'+
-      '<span class="qty">× <span class="n">'+p.codes[code]+'</span> 個</span>'+
+      '<span class="code-main">'+
+        '<span class="code-text">'+ (isWarn?'⚠ ':'') + escapeHtml(code) +
+          (isFba?'<span class="fba-tag">FBA箱</span>':'') +'</span>'+
+        (isFba?'<span class="box-list">箱番号: '+meta.boxes.map(escapeHtml).join(', ')+'</span>':'')+
+      '</span>'+
+      '<span class="qty">× <span class="n">'+p.codes[code]+'</span> '+(isFba?'箱':'個')+'</span>'+
       '<button class="del" title="削除">✕</button>';
     li.querySelector('.del').onclick = ()=>{ removeCode(code); };
     list.appendChild(li);
   });
   const kinds = p.order.length;
-  const sum = p.order.reduce((a,c)=>a+p.codes[c],0);
   document.getElementById('kindCount').textContent = kinds;
-  document.getElementById('sumCount').textContent = sum;
+  let sumText;
+  if(sumBox && sumPcs) sumText = sumPcs+' 個・'+sumBox+' 箱';
+  else if(sumBox) sumText = sumBox+' 箱';
+  else sumText = sumPcs+' 個';
+  document.getElementById('sumCount').textContent = sumText;
   document.getElementById('warnBanner').classList.toggle('show', palletHasWarn(p));
 }
 function addCode(raw){
-  const code = raw.trim();
-  if(!code) return;
+  const c = parseCode(raw);
+  if(!c) return;
+  ensureAudio();
   const p = pallets[active];
+  const code = c.key;
+  if(c.type==='fba'){
+    // 同じ箱の二重スキャンは数えない（全パレットを確認）
+    for(let i=0;i<pallets.length;i++){
+      const m = pallets[i].meta[code];
+      if(m && m.type==='fba' && m.boxes.includes(c.box)){
+        playErrorSound();
+        if(navigator.vibrate) navigator.vibrate([400]);
+        showToast('読込済みの箱です：U'+c.box+'（パレット '+(i+1)+'）');
+        return;
+      }
+    }
+  }
   if(p.codes[code]!=null){ p.codes[code]++; }
-  else { p.codes[code]=1; p.order.push(code); }
+  else {
+    p.codes[code]=1; p.order.push(code);
+    p.meta[code] = { type:c.type, boxes:[] };
+  }
+  if(c.type==='fba') p.meta[code].boxes.push(c.box);
   renderSubtabs(); renderPallet();
 }
 function removeCode(code){
   const p = pallets[active];
   delete p.codes[code];
+  delete p.meta[code];
   p.order = p.order.filter(c=>c!==code);
   renderSubtabs(); renderPallet();
 }
@@ -436,6 +522,7 @@ scan.addEventListener('keydown', e=>{
 function focusScan(){ if(currentPage==='asin') setTimeout(()=>scan.focus(), 30); }
 /* ---- ヒット照合 ---- */
 let hitTarget = null;
+let hitTargetType = 'plain';
 let hitScanCount = 0;
 let hitCount = 0;
 let audioCtx = null;
@@ -490,29 +577,30 @@ function renderHitTarget(){
     document.getElementById('hitClearBtn').style.visibility = 'hidden';
   }else{
     box.classList.add('set');
-    codeEl.textContent = hitTarget;
+    codeEl.textContent = hitTarget + (hitTargetType==='fba' ? '（FBA納品番号）' : '');
     document.getElementById('hitClearBtn').style.visibility = 'visible';
   }
   document.getElementById('hitScanCount').textContent = hitScanCount;
   document.getElementById('hitCount').textContent = hitCount;
 }
 function handleHitScan(raw){
-  const code = raw.trim();
-  if(!code) return;
+  const c = parseCode(raw);
+  if(!c) return;
   ensureAudio(); // ユーザー操作中に音声を有効化
   if(hitTarget===null){
-    hitTarget = code;      // 最初のスキャン＝ターゲット
+    hitTarget = c.key;     // 最初のスキャン＝ターゲット（FBA箱は納品番号）
+    hitTargetType = c.type;
     hitScanCount = 0;
     hitCount = 0;
     renderHitTarget();
     return;
   }
   hitScanCount++;
-  if(code===hitTarget){
+  if(c.key===hitTarget){
     hitCount++;
     playHitSound();
     if(navigator.vibrate) navigator.vibrate([250,90,250,90,400]);
-    showHitFlash(code);
+    showHitFlash(c.raw);
   }
   // 不一致は静かに無視（記録しない）
   renderHitTarget();
