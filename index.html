@@ -236,7 +236,7 @@
     <button class="maintab active" id="mt-calc">パレット計算</button>
     <button class="maintab" id="mt-asin">ASIN チェック</button>
     <button class="maintab" id="mt-hit">ヒット照合</button>
-    <button class="maintab" id="mt-bc">バーコード作成</button>
+    <button class="maintab" id="mt-bc">マスレシ用</button>
   </div>
   <!-- ページ1：パレット計算 -->
   <div class="page active" id="page-calc">
@@ -274,7 +274,7 @@
     <div class="hit-stat">照合回数 <span class="cnt" id="hitScanCount">0</span> ／ ヒット <span class="cnt" id="hitCount">0</span></div>
     <div class="hint">最初のスキャンがターゲットになります。以降ターゲットと一致したら<b>大きな音</b>でお知らせ。不一致は記録せず無視します。ターゲットを変えるときは「解除」。FBA箱ラベルは納品番号（箱番号を除いた部分）で照合します。</div>
   </div>
-  <!-- ページ4：バーコード作成 -->
+  <!-- ページ4：マスレシ用（バーコード作成） -->
   <div class="page" id="page-bc">
     <div class="scan-row">
       <input class="scan-input" id="bcInput" placeholder="コードを入力 / スキャン / 貼り付け" autocomplete="off" autocapitalize="off">
@@ -734,7 +734,7 @@ document.getElementById('bcZoom').onclick = ()=>{
   document.getElementById('bcZoom').classList.remove('show');
   focusBc();
 };
-/* ---- バーコード作成タブ ---- */
+/* ---- マスレシ用タブ（バーコード作成） ---- */
 let bcCodes = {}, bcOrder = [];
 const bcInput = document.getElementById('bcInput');
 function bcNormalize(raw){
