@@ -163,22 +163,19 @@
   }
   .bc-wrap svg{display:block;width:100%;height:46px;}
   .bc-wrap:active{opacity:.6;}
-  /* FBA箱：箱ごとのバーコード一覧（行の下段に全幅で並べる）*/
-  .codeitem.fba{flex-wrap:wrap;}
-  .box-bcs{
-    order:10;width:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;
+  .bc-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+  .bc-clear{
+    padding:7px 14px;font-size:14px;font-weight:800;background:#fff;color:var(--warn);
+    border:2px solid var(--warn);border-radius:9px;cursor:pointer;
   }
-  .box-bc{background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 8px;}
-  .box-bc-label{
-    font-family:"SFMono-Regular",Consolas,Menlo,monospace;font-size:13px;font-weight:700;
-    color:#555;margin-bottom:4px;word-break:break-all;
-  }
-  .box-bc .bc-wrap{width:100%;max-width:none;padding:0;}
+  .bc-clear:active{background:var(--warn);color:#fff;}
   @media (max-width:500px){
-    .codeitem{flex-wrap:wrap;}
-    .bc-wrap{order:10;width:100%;max-width:none;}
-    .bc-wrap svg{height:50px;}
+    #bcList .codeitem{flex-wrap:wrap;}
+    #bcList .bc-wrap{order:10;width:100%;max-width:none;}
+    #bcList .bc-wrap svg{height:50px;}
   }
+  .maintab{font-size:14px;padding:14px 4px;white-space:nowrap;}
+  @media (max-width:440px){ .maintab{font-size:12px;padding:14px 1px;letter-spacing:-.3px;} }
   /* ---- バーコード拡大表示 ---- */
   .bc-zoom{
     display:none;position:fixed;inset:0;z-index:250;background:#fff;
@@ -239,6 +236,7 @@
     <button class="maintab active" id="mt-calc">パレット計算</button>
     <button class="maintab" id="mt-asin">ASIN チェック</button>
     <button class="maintab" id="mt-hit">ヒット照合</button>
+    <button class="maintab" id="mt-bc">バーコード作成</button>
   </div>
   <!-- ページ1：パレット計算 -->
   <div class="page active" id="page-calc">
@@ -275,6 +273,19 @@
     </div>
     <div class="hit-stat">照合回数 <span class="cnt" id="hitScanCount">0</span> ／ ヒット <span class="cnt" id="hitCount">0</span></div>
     <div class="hint">最初のスキャンがターゲットになります。以降ターゲットと一致したら<b>大きな音</b>でお知らせ。不一致は記録せず無視します。ターゲットを変えるときは「解除」。FBA箱ラベルは納品番号（箱番号を除いた部分）で照合します。</div>
+  </div>
+  <!-- ページ4：バーコード作成 -->
+  <div class="page" id="page-bc">
+    <div class="scan-row">
+      <input class="scan-input" id="bcInput" placeholder="コードを入力 / スキャン / 貼り付け" autocomplete="off" autocapitalize="off">
+    </div>
+    <div class="bc-head">
+      <span class="summary">種類 <span class="cnt" id="bcKind">0</span> / 合計 <span class="cnt" id="bcSum">0</span> 個</span>
+      <button class="bc-clear" id="bcClearBtn">一覧クリア</button>
+    </div>
+    <ul class="codelist" id="bcList"></ul>
+    <div class="empty" id="bcEmpty">コードを入力すると Code128 バーコードを表示します</div>
+    <div class="hint">Enter で追加。同じコードは個数加算。Excel などから複数行をまとめて貼り付けると1行ずつ追加します。バーコードをタップすると拡大表示（画面から読み取るときはこちら）。</div>
   </div>
   <div class="footer">
     <button class="reset" id="resetBtn">リセット</button>
@@ -369,16 +380,18 @@ function init(){
 /* ---- メインタブ切替 ---- */
 function showPage(name){
   currentPage = name;
-  ['calc','asin','hit'].forEach(n=>{
+  ['calc','asin','hit','bc'].forEach(n=>{
     document.getElementById('mt-'+n).classList.toggle('active', n===name);
     document.getElementById('page-'+n).classList.toggle('active', n===name);
   });
   if(name==='asin') focusScan();
   if(name==='hit') focusHit();
+  if(name==='bc') focusBc();
 }
 document.getElementById('mt-calc').onclick = ()=>showPage('calc');
 document.getElementById('mt-asin').onclick = ()=>showPage('asin');
 document.getElementById('mt-hit').onclick = ()=>showPage('hit');
+document.getElementById('mt-bc').onclick = ()=>showPage('bc');
 /* ---- 設定モーダル ---- */
 const setOverlay = document.getElementById('setOverlay');
 document.getElementById('gearBtn').onclick = ()=>{ setOverlay.classList.add('show'); renderQR(); };
@@ -501,27 +514,16 @@ function renderPallet(){
     const meta = p.meta[code] || {type:'plain'};
     const isFba = meta.type==='fba';
     if(isFba) sumBox += p.codes[code]; else sumPcs += p.codes[code];
-    li.className='codeitem'+(isWarn?' warn':'')+(isFba?' fba':'');
-    // FBA箱は箱ごとの元ラベル（納品番号＋U＋箱番号）のバーコードを並べる
-    const bcHtml = isFba
-      ? '<div class="box-bcs">'+meta.boxes.map(b=>{
-          const full = code+'U'+b;
-          return '<div class="box-bc"><div class="box-bc-label">'+escapeHtml(full)+'</div>'+
-            '<span class="bc-wrap" data-code="'+escapeHtml(full)+'" title="タップで拡大">'+code128Svg(full)+'</span></div>';
-        }).join('')+'</div>'
-      : '<span class="bc-wrap" data-code="'+escapeHtml(code)+'" title="タップで拡大">'+code128Svg(code)+'</span>';
+    li.className='codeitem'+(isWarn?' warn':'');
     li.innerHTML =
       '<span class="code-main">'+
         '<span class="code-text">'+ (isWarn?'⚠ ':'') + escapeHtml(code) +
           (isFba?'<span class="fba-tag">FBA箱</span>':'') +'</span>'+
+        (isFba?'<span class="box-list">箱番号: '+meta.boxes.map(escapeHtml).join(', ')+'</span>':'')+
       '</span>'+
-      bcHtml+
       '<span class="qty">× <span class="n">'+p.codes[code]+'</span> '+(isFba?'箱':'個')+'</span>'+
       '<button class="del" title="削除">✕</button>';
     li.querySelector('.del').onclick = ()=>{ removeCode(code); };
-    li.querySelectorAll('.bc-wrap').forEach(el=>{
-      el.onclick = ()=>{ showBarcodeZoom(el.dataset.code); };
-    });
     list.appendChild(li);
   });
   const kinds = p.order.length;
@@ -672,7 +674,8 @@ document.getElementById('resetBtn').onclick = ()=>{
     init();
     hitTarget = null; hitScanCount = 0; hitCount = 0;
     renderHitTarget();
-    if(currentPage==='hit') focusHit(); else focusScan();
+    clearBc();
+    if(currentPage==='hit') focusHit(); else if(currentPage==='bc') focusBc(); else focusScan();
   }
 };
 /* ---- Code128 バーコード生成（外部ライブラリ不要）---- */
@@ -729,8 +732,61 @@ function showBarcodeZoom(code){
 }
 document.getElementById('bcZoom').onclick = ()=>{
   document.getElementById('bcZoom').classList.remove('show');
-  focusScan();
+  focusBc();
 };
+/* ---- バーコード作成タブ ---- */
+let bcCodes = {}, bcOrder = [];
+const bcInput = document.getElementById('bcInput');
+function bcNormalize(raw){
+  return toHalfWidth(String(raw||'')).trim();
+}
+function bcAdd(raw, doRender){
+  const code = bcNormalize(raw);
+  if(!code) return;
+  if(bcCodes[code]!=null) bcCodes[code]++;
+  else { bcCodes[code]=1; bcOrder.push(code); }
+  if(doRender!==false) renderBc();
+}
+function renderBc(){
+  const list = document.getElementById('bcList');
+  list.innerHTML='';
+  document.getElementById('bcEmpty').style.display = bcOrder.length?'none':'block';
+  bcOrder.forEach(code=>{
+    const li = document.createElement('li');
+    li.className='codeitem';
+    li.innerHTML =
+      '<span class="code-main"><span class="code-text">'+escapeHtml(code)+'</span></span>'+
+      '<span class="bc-wrap" title="タップで拡大">'+code128Svg(code)+'</span>'+
+      '<span class="qty">× <span class="n">'+bcCodes[code]+'</span> 個</span>'+
+      '<button class="del" title="削除">✕</button>';
+    li.querySelector('.bc-wrap').onclick = ()=>showBarcodeZoom(code);
+    li.querySelector('.del').onclick = ()=>{
+      delete bcCodes[code]; bcOrder = bcOrder.filter(c=>c!==code); renderBc();
+    };
+    list.appendChild(li);
+  });
+  document.getElementById('bcKind').textContent = bcOrder.length;
+  document.getElementById('bcSum').textContent = bcOrder.reduce((a,c)=>a+bcCodes[c],0);
+}
+function clearBc(){ bcCodes = {}; bcOrder = []; renderBc(); }
+bcInput.addEventListener('keydown', e=>{
+  if(e.key==='Enter'){ e.preventDefault(); bcAdd(bcInput.value); bcInput.value=''; }
+});
+// 複数行の貼り付けは1行ずつ追加
+bcInput.addEventListener('paste', e=>{
+  const text = (e.clipboardData||window.clipboardData).getData('text');
+  if(text && /[\r\n\t]/.test(text.trim())){
+    e.preventDefault();
+    text.split(/[\r\n\t]+/).forEach(s=>bcAdd(s,false));
+    renderBc();
+    bcInput.value='';
+  }
+});
+document.getElementById('bcClearBtn').onclick = ()=>{
+  if(bcOrder.length && confirm('バーコード一覧をクリアしますか？')) clearBc();
+  focusBc();
+};
+function focusBc(){ if(currentPage==='bc') setTimeout(()=>bcInput.focus(), 30); }
 function escapeHtml(s){
   return s.replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 }
